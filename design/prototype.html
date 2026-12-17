@@ -4228,7 +4228,49 @@
                     ),
                   )
                 : ""
-            }${S.liveOk ? line("Live conversation", S.live ? `Your voice and screen go to ${S.ai} while you talk` : "Follows along as you talk. Costs more.", sw(S.live, "live", "Live conversation")) : ""}`,
+            }${S.liveOk ? line("Live conversation", S.live ? `Your voice and screen go to ${S.ai} while you talk` : "Follows along as you talk. Costs more.", sw(S.live, "live", "Live conversation")) : ""}<div class="lab">Other jobs</div>${link("Understands what you say", S.live ? "Heard by " + S.ai : "Opensky’s own", "", 'data-pg="hear"')}${link("Finds and clicks", S.live ? S.ai : ["Your AI", "Sage on this Mac", "Ollama"][S.set.act || 0], "", 'data-pg="act"')}${link("Reads replies aloud", ["Nobody", "This computer’s voice", "Your speech server"][S.set.speak || 0], "", 'data-pg="speak"')}`,
+          );
+        },
+        hear() {
+          return page(
+            "Understands what you say",
+            `${pick("hear", [
+              ["Opensky’s own", "Built in and private.", "Suggested"],
+              [
+                "Your speech server",
+                "Runs on this computer. You choose the model.",
+              ],
+              ["OpenAI", "The sound of your voice goes to OpenAI."],
+            ])}`,
+            "ai",
+          );
+        },
+        act() {
+          return page(
+            "Finds and clicks",
+            `${pick("act", [
+              ["Your AI", "One model plans and clicks.", "Suggested"],
+              [
+                "Sage on this Mac",
+                "Private. Start it yourself before you use it.",
+              ],
+              ["Ollama", "Private. Any installed model that can see."],
+            ])}${S.set.act ? '<p class="tip">Looks again right before each click. Opensky still asks when it matters.</p>' : ""}<p class="tip">Add a key under Switch AI to see more choices.</p>`,
+            "ai",
+          );
+        },
+        speak() {
+          return page(
+            "Reads replies aloud",
+            `${pick("speak", [
+              ["Nobody", "Replies stay on screen.", "Suggested"],
+              ["This computer’s voice", "Built in and private."],
+              [
+                "Your speech server",
+                "Runs on this computer. You choose the model.",
+              ],
+            ])}${S.set.speak ? '<p class="tip">Opensky doesn’t listen while it speaks. Press Esc to stop it.</p>' : ""}`,
+            "ai",
           );
         },
         switch() {
@@ -5774,6 +5816,30 @@
               () => {
                 google();
                 sett("ai");
+              },
+            ],
+            [
+              "settings-hear",
+              "Understands what you say",
+              "Speech to text. Each choice says where the sound goes.",
+              () => sett("hear"),
+            ],
+            [
+              "settings-act",
+              "Finds and clicks",
+              "A fast model can look again before every click.",
+              () => {
+                S.set.act = 1;
+                sett("act");
+              },
+            ],
+            [
+              "settings-speak",
+              "Reads replies aloud",
+              "Off until someone wants it.",
+              () => {
+                S.set.speak = 1;
+                sett("speak");
               },
             ],
             [

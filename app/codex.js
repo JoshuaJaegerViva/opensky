@@ -4,8 +4,13 @@ const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
 const { existsSync, realpathSync } = require("node:fs");
-const { tool, validate, maxSteps, LocalCommands } = require("./commands");
-const { ready, transcribe } = require("./local-services");
+const {
+  tool: standard,
+  validate,
+  maxSteps,
+  LocalCommands,
+} = require("./commands");
+const { useHearing, hearingReady } = require("./hearing");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
@@ -207,11 +212,7 @@ class Subscription {
     if (this.localVoice) {
       this.shortcuts ??= new LocalCommands();
       this.request ??= fetch;
-      this.speech.useLocalTranscription(
-        (audio, signal) =>
-          transcribe(audio, this.request, signal, this.language, this.tr),
-        this.partial && ((text) => this.partial(text)),
-      );
+      useHearing(this);
     }
     this.ready = this.start();
     this.ready.catch((e) => this.fail(e.message));
@@ -231,6 +232,7 @@ class Subscription {
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
     if (this.tier) this.speech.pauseBlocks = 13;
     this.selected?.(model.id);
+    const { tool = standard } = this;
     const { thread } = await this.server.request("thread/start", {
       model: model.id,
       modelProvider: "openai",
@@ -256,7 +258,7 @@ class Subscription {
   }
   async voiceReady() {
     await this.ready;
-    if (this.localVoice) return ready("whisper", this.request);
+    if (this.localVoice) return hearingReady(this);
     if (!this.hasAudio)
       throw Error(
         "This ChatGPT model can’t hear you. Open Settings → Voice and turn speech into text on this computer.",

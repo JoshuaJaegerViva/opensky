@@ -79,7 +79,7 @@ class OpenAI extends WhisperGateway {
   static label = "OpenAI";
   static endpoint = "https://api.openai.com/v1/responses";
   payload(messages, dialogue) {
-    const { name, description, parameters } = tool;
+    const { name, description, parameters } = this.tool ?? tool;
     return {
       model: this.model,
       stream: true,

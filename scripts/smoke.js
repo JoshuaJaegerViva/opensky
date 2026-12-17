@@ -209,6 +209,9 @@ app
     for (const page of [
       "main",
       "ai",
+      "hear",
+      "act",
+      "speak",
       "switch",
       "voice",
       "language",
@@ -941,6 +944,7 @@ app
         "Controller drift accepted and deliberate takeover stopped input",
       );
       await require("./smoke-workflows")({ bar, driver, send, check });
+      await require("./smoke-two-speed")({ bar, driver, send, check, run });
     } finally {
       screen.getCursorScreenPoint = originalCursor;
       driver.typing = originalTyping;

@@ -256,6 +256,8 @@ On Linux, the app doesn’t include speech recognition yet. [Add Whisper](docs/l
 
 </details>
 
+You can also [choose a model for each job](docs/two-speed.md): planning, finding and clicking, understanding speech, and reading replies aloud.
+
 ## What does it cost?
 
 Opensky is free. Built-in commands and [local models](docs/local.md) have no API fees. ChatGPT uses your plan’s allowance.

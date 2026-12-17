@@ -1,5 +1,6 @@
 const { languageCode } = require("./languages");
 const { pointerMode } = require("./input-guard");
+const { validJob } = require("./jobs");
 
 // Settings apply one at a time, as soon as someone changes them. Each has its
 // own check, so a window can't store anything else.
@@ -18,6 +19,9 @@ const options = {
     typeof value === "string" && languageCode(value) === value,
   preferences: (value) => typeof value === "string" && value.length <= 3000,
   show: (value) => ["bar", "dock", "both"].includes(value),
+  hear: (value) => validJob("hear", value),
+  act: (value) => validJob("act", value),
+  speak: (value) => validJob("speak", value),
   setupStep: (value) =>
     typeof value === "string" && /^[a-z]{1,20}$/.test(value),
 };

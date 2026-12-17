@@ -43,6 +43,21 @@ Opensky can click and type in apps with your desktop permissions. A model can mi
 | Gemini Live · Google AI Studio | Google receives your microphone audio and updates from your primary screen throughout a listening session. |
 | Gemini Live · OpenRouter | OpenRouter and Google receive the same kinds of audio and screen updates. |
 
+### A model for each job
+
+**Settings → Your AI → Other jobs** can send some data to a second place. All three are off until you choose one. Opensky never switches to another service if the chosen one fails.
+
+| Choice | What it receives |
+| --- | --- |
+| Finds and clicks: Sage or Ollama | A screenshot, the step and the names of visible controls, before each planned click. They go to a server on this computer, at port 8179 or Ollama’s port |
+| Finds and clicks: OpenAI or OpenRouter | The same screenshot, step and names, with the key you saved for that service. OpenRouter passes them to the model’s provider |
+| Understands what you say: your speech server | Your command audio, at port 8000 on this computer |
+| Understands what you say: OpenAI | Each finished voice request, with your OpenAI key. Spoken answers to an approval stay with Whisper on this computer |
+| Reads replies aloud: this computer’s voice | Nothing leaves. Only voices installed on this computer are used |
+| Reads replies aloud: your speech server | The text of the reply, at port 8000 on this computer |
+
+Local servers are whatever you run on those ports, so start only ones you trust. The choice and the model name are stored in plain text with your other settings. [Read how it works](docs/two-speed.md).
+
 ### Custom gateways
 
 Only connect to a server you trust to see your screen and suggest desktop actions. Use HTTPS for remote servers. HTTP works on `localhost`, `127.0.0.1` and `[::1]`. Since 0.9.0, HTTP also works for private network addresses (10.x, 172.16–31.x, 192.168.x, `.local` and IPv6 local addresses). Opensky warns you first, because others on a shared network could read your screenshots and key.

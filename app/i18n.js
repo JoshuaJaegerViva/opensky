@@ -1,4 +1,61 @@
 const korean = {
+  "Other jobs": "다른 작업",
+  "Add a key under Switch AI to see more choices.":
+    "더 많은 선택지를 보려면 AI 전환에서 키를 추가하세요.",
+  "Finds and clicks": "찾아서 클릭",
+  "Looks again right before each click. Opensky still asks when it matters.":
+    "클릭하기 직전에 화면을 다시 봅니다. 중요한 일은 Opensky가 여전히 먼저 묻습니다.",
+  "Model name": "모델 이름",
+  "Opensky doesn’t listen while it speaks. Press Esc to stop it.":
+    "Opensky가 말하는 동안에는 듣지 않습니다. 멈추려면 Esc를 누르세요.",
+  "Reads replies aloud": "답변을 소리 내어 읽기",
+  "The sound of your voice goes to OpenAI.": "음성이 OpenAI로 전송됩니다.",
+  "Turned into text by OpenAI": "OpenAI가 텍스트로 변환",
+  "Understands what you say": "말을 알아듣기",
+  "Your AI hears you directly, so it doesn’t use this choice.":
+    "AI가 음성을 직접 듣기 때문에 이 선택은 사용되지 않습니다.",
+  "Your current AI plans and clicks in one go. Switch to another one to use this.":
+    "현재 AI는 계획과 클릭을 한 번에 합니다. 이 기능을 쓰려면 다른 AI로 전환하세요.",
+  "Opensky’s own": "Opensky 기본",
+  "Built in and private.": "내장되어 있으며 비공개입니다.",
+  "Your speech server": "내 음성 서버",
+  "Runs on this computer. You choose the model.":
+    "이 컴퓨터에서 실행됩니다. 모델은 직접 선택합니다.",
+  "One model plans and clicks.": "한 모델이 계획하고 클릭합니다.",
+  "Sage on this Mac": "이 Mac의 Sage",
+  "Private. Start it yourself before you use it.":
+    "비공개입니다. 사용하기 전에 직접 시작하세요.",
+  "Private. Any installed model that can see.":
+    "비공개입니다. 화면을 볼 수 있는 설치된 모델이면 됩니다.",
+  "Your screen and button names go to OpenAI.":
+    "화면과 버튼 이름이 OpenAI로 전송됩니다.",
+  "Your screen and button names go to OpenRouter.":
+    "화면과 버튼 이름이 OpenRouter로 전송됩니다.",
+  Nobody: "사용 안 함",
+  "Replies stay on screen.": "답변은 화면에만 표시됩니다.",
+  "This computer’s voice": "이 컴퓨터의 음성",
+  "Sage isn’t answering. Start it, or choose another model to click.":
+    "Sage가 응답하지 않습니다. Sage를 시작하거나 클릭할 다른 모델을 선택하세요.",
+  "The model that clicks isn’t answering. Try again, or choose another one.":
+    "클릭하는 모델이 응답하지 않습니다. 다시 시도하거나 다른 모델을 선택하세요.",
+  "The model that clicks refused the request. Check the model and key in Settings.":
+    "클릭하는 모델이 요청을 거부했습니다. 설정에서 모델과 키를 확인하세요.",
+  "Your speech server isn’t answering. Start it, or choose Opensky’s own in Settings.":
+    "음성 서버가 응답하지 않습니다. 서버를 시작하거나 설정에서 Opensky 기본을 선택하세요.",
+  "Your speech server isn’t answering. The reply is on screen.":
+    "음성 서버가 응답하지 않습니다. 답변은 화면에 있습니다.",
+  "Your speech server refused this model. Check its name in Settings.":
+    "음성 서버가 이 모델을 거부했습니다. 설정에서 이름을 확인하세요.",
+  "OpenAI didn’t turn your speech into text.":
+    "OpenAI가 음성을 텍스트로 변환하지 못했습니다.",
+  "Add an OpenAI key in Settings first.":
+    "먼저 설정에서 OpenAI 키를 추가하세요.",
+  "Add a key for this model in Settings first.":
+    "먼저 설정에서 이 모델의 키를 추가하세요.",
+  "The speech service sent no text.":
+    "음성 서비스가 텍스트를 보내지 않았습니다.",
+  "The speech service sent no sound.":
+    "음성 서비스가 소리를 보내지 않았습니다.",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky가 첫 부분을 했지만 끝났는지 알 수 없습니다. 화면을 확인한 뒤 다음 단계를 요청하세요.",
   "Your voice and screen go to {service} until you stop. This can cost money.":
@@ -766,6 +823,59 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Other jobs": "其他工作",
+  "Add a key under Switch AI to see more choices.":
+    "在“切换 AI”中添加密钥即可看到更多选项。",
+  "Finds and clicks": "查找并点击",
+  "Looks again right before each click. Opensky still asks when it matters.":
+    "每次点击前都会重新查看屏幕。重要操作仍会先询问你。",
+  "Model name": "模型名称",
+  "Opensky doesn’t listen while it speaks. Press Esc to stop it.":
+    "Opensky 说话时不会聆听。按 Esc 可停止。",
+  "Reads replies aloud": "朗读回复",
+  "The sound of your voice goes to OpenAI.": "你的声音会发送给 OpenAI。",
+  "Turned into text by OpenAI": "由 OpenAI 转成文字",
+  "Understands what you say": "听懂你说的话",
+  "Your AI hears you directly, so it doesn’t use this choice.":
+    "你的 AI 会直接听到你的声音，因此不使用此选项。",
+  "Your current AI plans and clicks in one go. Switch to another one to use this.":
+    "当前的 AI 会同时规划和点击。要使用此功能，请切换到其他 AI。",
+  "Opensky’s own": "Opensky 自带",
+  "Built in and private.": "内置且私密。",
+  "Your speech server": "你的语音服务器",
+  "Runs on this computer. You choose the model.":
+    "在这台电脑上运行。模型由你选择。",
+  "One model plans and clicks.": "由同一个模型规划和点击。",
+  "Sage on this Mac": "这台 Mac 上的 Sage",
+  "Private. Start it yourself before you use it.": "私密。使用前请自行启动。",
+  "Private. Any installed model that can see.":
+    "私密。可使用任何已安装且能看图的模型。",
+  "Your screen and button names go to OpenAI.":
+    "你的屏幕和按钮名称会发送给 OpenAI。",
+  "Your screen and button names go to OpenRouter.":
+    "你的屏幕和按钮名称会发送给 OpenRouter。",
+  Nobody: "不朗读",
+  "Replies stay on screen.": "回复只显示在屏幕上。",
+  "This computer’s voice": "这台电脑的语音",
+  "Sage isn’t answering. Start it, or choose another model to click.":
+    "Sage 没有响应。请启动它，或选择其他模型来点击。",
+  "The model that clicks isn’t answering. Try again, or choose another one.":
+    "负责点击的模型没有响应。请重试或选择其他模型。",
+  "The model that clicks refused the request. Check the model and key in Settings.":
+    "负责点击的模型拒绝了请求。请在设置中检查模型和密钥。",
+  "Your speech server isn’t answering. Start it, or choose Opensky’s own in Settings.":
+    "语音服务器没有响应。请启动它，或在设置中选择 Opensky 自带。",
+  "Your speech server isn’t answering. The reply is on screen.":
+    "语音服务器没有响应。回复显示在屏幕上。",
+  "Your speech server refused this model. Check its name in Settings.":
+    "语音服务器拒绝了此模型。请在设置中检查名称。",
+  "OpenAI didn’t turn your speech into text.":
+    "OpenAI 未能将你的语音转成文字。",
+  "Add an OpenAI key in Settings first.": "请先在设置中添加 OpenAI 密钥。",
+  "Add a key for this model in Settings first.":
+    "请先在设置中添加此模型的密钥。",
+  "The speech service sent no text.": "语音服务没有返回文字。",
+  "The speech service sent no sound.": "语音服务没有返回声音。",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky 已完成第一部分，但无法确定是否已全部完成。请查看屏幕，然后提出下一步。",
   "Your voice and screen go to {service} until you stop. This can cost money.":
@@ -1538,6 +1648,59 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Other jobs": "其他工作",
+  "Add a key under Switch AI to see more choices.":
+    "在「切換 AI」中加入金鑰即可看到更多選項。",
+  "Finds and clicks": "尋找並點擊",
+  "Looks again right before each click. Opensky still asks when it matters.":
+    "每次點擊前都會重新查看螢幕。重要操作仍會先詢問你。",
+  "Model name": "模型名稱",
+  "Opensky doesn’t listen while it speaks. Press Esc to stop it.":
+    "Opensky 說話時不會聆聽。按 Esc 可停止。",
+  "Reads replies aloud": "朗讀回覆",
+  "The sound of your voice goes to OpenAI.": "你的聲音會傳送給 OpenAI。",
+  "Turned into text by OpenAI": "由 OpenAI 轉成文字",
+  "Understands what you say": "聽懂你說的話",
+  "Your AI hears you directly, so it doesn’t use this choice.":
+    "你的 AI 會直接聽到你的聲音，因此不使用此選項。",
+  "Your current AI plans and clicks in one go. Switch to another one to use this.":
+    "目前的 AI 會同時規劃和點擊。要使用此功能，請切換到其他 AI。",
+  "Opensky’s own": "Opensky 內建",
+  "Built in and private.": "內建且私密。",
+  "Your speech server": "你的語音伺服器",
+  "Runs on this computer. You choose the model.":
+    "在這部電腦上執行。模型由你選擇。",
+  "One model plans and clicks.": "由同一個模型規劃和點擊。",
+  "Sage on this Mac": "這部 Mac 上的 Sage",
+  "Private. Start it yourself before you use it.": "私密。使用前請自行啟動。",
+  "Private. Any installed model that can see.":
+    "私密。可使用任何已安裝且能看圖的模型。",
+  "Your screen and button names go to OpenAI.":
+    "你的螢幕和按鈕名稱會傳送給 OpenAI。",
+  "Your screen and button names go to OpenRouter.":
+    "你的螢幕和按鈕名稱會傳送給 OpenRouter。",
+  Nobody: "不朗讀",
+  "Replies stay on screen.": "回覆只顯示在螢幕上。",
+  "This computer’s voice": "這部電腦的語音",
+  "Sage isn’t answering. Start it, or choose another model to click.":
+    "Sage 沒有回應。請啟動它，或選擇其他模型來點擊。",
+  "The model that clicks isn’t answering. Try again, or choose another one.":
+    "負責點擊的模型沒有回應。請重試或選擇其他模型。",
+  "The model that clicks refused the request. Check the model and key in Settings.":
+    "負責點擊的模型拒絕了請求。請在設定中檢查模型和金鑰。",
+  "Your speech server isn’t answering. Start it, or choose Opensky’s own in Settings.":
+    "語音伺服器沒有回應。請啟動它，或在設定中選擇 Opensky 內建。",
+  "Your speech server isn’t answering. The reply is on screen.":
+    "語音伺服器沒有回應。回覆顯示在螢幕上。",
+  "Your speech server refused this model. Check its name in Settings.":
+    "語音伺服器拒絕了此模型。請在設定中檢查名稱。",
+  "OpenAI didn’t turn your speech into text.":
+    "OpenAI 未能將你的語音轉成文字。",
+  "Add an OpenAI key in Settings first.": "請先在設定中加入 OpenAI 金鑰。",
+  "Add a key for this model in Settings first.":
+    "請先在設定中加入此模型的金鑰。",
+  "The speech service sent no text.": "語音服務沒有傳回文字。",
+  "The speech service sent no sound.": "語音服務沒有傳回聲音。",
   "Opensky did the first part, but can’t tell if it’s finished. Check the screen, then ask for the next step.":
     "Opensky 已完成第一部分，但無法確定是否已全部完成。請查看螢幕，然後提出下一步。",
   "Your voice and screen go to {service} until you stop. This can cost money.":

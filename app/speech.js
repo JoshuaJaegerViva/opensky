@@ -36,8 +36,10 @@ class Speech {
     this.submit = submit;
     this.reset();
   }
-  useLocalTranscription(recognize, onPartial) {
+  useLocalTranscription(recognize, onPartial, early = true) {
     this.pauseBlocks = 13;
+    // A remote service gets one finished sentence, never a guess at one.
+    this.early = early;
     this.recognize = recognize;
     this.onPartial = onPartial;
   }
@@ -120,7 +122,12 @@ class Speech {
         // Only Whisper can start early. Keep every action, screenshot and
         // remote request behind the normal end-of-speech boundary.
         // Limit repeat work on the local server during longer dictation.
-        if (this.recognize && this.parts.length <= 150 && this.attempts < 2) {
+        if (
+          this.early &&
+          this.recognize &&
+          this.parts.length <= 150 &&
+          this.attempts < 2
+        ) {
           this.attempts++;
           const controller = new AbortController();
           const clip = wave(Buffer.concat(this.parts), this.rate);

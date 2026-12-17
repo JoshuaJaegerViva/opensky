@@ -2,7 +2,7 @@
 
 # Every screen
 
-103 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
+106 screens. Open [the prototype](prototype.html) in a browser to use them, or add a name to its address to go straight to one, such as `prototype.html#ask-send`. [FLOWS.md](FLOWS.md) explains the order, and [DESIGN.md](../DESIGN.md) the rules.
 
 - [Setup](#setup) (8)
 - [Choose your AI](#choose-your-ai) (16)
@@ -11,7 +11,7 @@
 - [The bar](#the-bar) (10)
 - [Asking first](#asking-first) (8)
 - [On screen marks](#on-screen-marks) (4)
-- [Settings](#settings) (18)
+- [Settings](#settings) (21)
 - [Menus](#menus) (6)
 - [When something is off](#when-something-is-off) (14)
 - [Updates](#updates) (3)
@@ -386,6 +386,24 @@
 `settings-ai-google` · Live conversation appears only where it exists.
 
 <img src="screens/settings-ai-google.jpg" width="500" alt="Your AI with a Google key" />
+
+### Understands what you say
+
+`settings-hear` · Speech to text. Each choice says where the sound goes.
+
+<img src="screens/settings-hear.jpg" width="500" alt="Understands what you say" />
+
+### Finds and clicks
+
+`settings-act` · A fast model can look again before every click.
+
+<img src="screens/settings-act.jpg" width="500" alt="Finds and clicks" />
+
+### Reads replies aloud
+
+`settings-speak` · Off until someone wants it.
+
+<img src="screens/settings-speak.jpg" width="500" alt="Reads replies aloud" />
 
 ### Switch AI
 

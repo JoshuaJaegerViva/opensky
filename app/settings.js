@@ -113,16 +113,18 @@ function aiStatus() {
 // conversation, so only there it's a choice.
 function hearing() {
   const computer = { computer: here() };
-  if (prefs.provider !== "chatgpt")
+  if (prefs.provider !== "chatgpt" || prefs.hear.use !== "here")
     return tip(
       prefs.hears === "ai"
         ? tr("{service} hears you directly while you talk.", {
             service: tr(serviceName(prefs.provider)),
           })
-        : tr(
-            "Speech is turned into text on {computer}. The sound is never saved or sent.",
-            computer,
-          ),
+        : prefs.hear.use === "openai"
+          ? tr("The sound of your voice goes to OpenAI.")
+          : tr(
+              "Speech is turned into text on {computer}. The sound is never saved or sent.",
+              computer,
+            ),
     );
   return (
     prefs.voice &&
@@ -138,10 +140,90 @@ function hearing() {
     )
   );
 }
+// One page for each job a model does. Only choices that can work are listed.
+function jobTitle(job) {
+  const entry = jobEntry(job, prefs[job].use);
+  return tr(entry.title) + (prefs[job].model ? ", " + prefs[job].model : "");
+}
+function jobPage(job, ...notes) {
+  const { use, model } = prefs[job];
+  const usable = jobs[job].filter(
+    ({ platform, needs }) =>
+      (!platform || platform === prefs.platform) &&
+      (!needs ||
+        prefs.credentials[needs]?.saved ||
+        prefs.credentials[needs]?.env),
+  );
+  const save = (next) => attempt(() => set(job, next))();
+  const name =
+    model !== undefined &&
+    h("input.find", {
+      "aria-label": tr("Model"),
+      maxlength: 160,
+      value: model,
+      onchange: (event) =>
+        save({ use, model: event.target.value.trim() }).catch(() => {}),
+    });
+  return [
+    choices(
+      tr("Model"),
+      usable.map((entry, i) => ({
+        value: entry.use,
+        title: tr(entry.title),
+        detail: tr(entry.detail),
+        badge: !i && tr("Suggested"),
+      })),
+      use,
+      (next) => {
+        const { model } = jobEntry(job, next);
+        return save(model ? { use: next, model } : { use: next });
+      },
+    ),
+    name && h(".lab", null, tr("Model name")),
+    name,
+    usable.length < jobs[job].filter((e) => !e.platform).length &&
+      tip(tr("Add a key under Switch AI to see more choices.")),
+    ...notes,
+  ];
+}
 const connect = (connection, model) =>
   sky.invoke("connect", { connection, model }).then(applyPrefs);
 
 const pages = {
+  hear() {
+    return jobPage(
+      "hear",
+      prefs.hears === "ai" &&
+        prefs.provider !== "chatgpt" &&
+        tip(tr("Your AI hears you directly, so it doesn’t use this choice.")),
+    );
+  },
+  act() {
+    return jobPage(
+      "act",
+      !plansAhead(prefs.provider)
+        ? tip(
+            tr(
+              "Your current AI plans and clicks in one go. Switch to another one to use this.",
+            ),
+          )
+        : prefs.act.use !== "off" &&
+            tip(
+              tr(
+                "Looks again right before each click. Opensky still asks when it matters.",
+              ),
+            ),
+    );
+  },
+  speak() {
+    return jobPage(
+      "speak",
+      prefs.speak.use !== "off" &&
+        tip(
+          tr("Opensky doesn’t listen while it speaks. Press Esc to stop it."),
+        ),
+    );
+  },
   main() {
     const off = accessRows().some((r) => r.off);
     const places =
@@ -156,7 +238,9 @@ const pages = {
             ? tr("Heard by {service}", {
                 service: tr(serviceName(prefs.provider)),
               })
-            : tr("Turned into text on {computer}", { computer: here() }),
+            : prefs.hear.use === "openai"
+              ? tr("Turned into text by OpenAI")
+              : tr("Turned into text on {computer}", { computer: here() }),
         () => go("voice"),
       ),
       opens(tr("Ask before"), tr(askNames[prefs.reviewMode]), () => go("ask")),
@@ -272,6 +356,21 @@ const pages = {
             return connect(next.connection, next.id);
           }),
         ),
+      h(".lab", null, tr("Other jobs")),
+      opens(
+        tr("Understands what you say"),
+        prefs.hears === "ai"
+          ? tr("Heard by {service}", { service: name })
+          : jobTitle("hear"),
+        () => go("hear"),
+      ),
+      prefs.controlNames &&
+        opens(
+          tr("Finds and clicks"),
+          plansAhead(prefs.provider) ? jobTitle("act") : name,
+          () => go("act"),
+        ),
+      opens(tr("Reads replies aloud"), jobTitle("speak"), () => go("speak")),
     ];
   },
   models() {
@@ -375,7 +474,9 @@ const pages = {
         value: l.id,
         title: l.native || l.label,
         detail:
-          l.whisper === false && prefs.hears === "here"
+          l.whisper === false &&
+          prefs.hears === "here" &&
+          prefs.hear.use === "here"
             ? tr("Typing only")
             : l.native && l.native !== l.label
               ? l.label
@@ -595,6 +696,9 @@ const pages = {
 const titles = {
   ai: ["Your AI", "main"],
   models: ["More models", "ai"],
+  hear: ["Understands what you say", "ai"],
+  act: ["Finds and clicks", "ai"],
+  speak: ["Reads replies aloud", "ai"],
   switch: ["Switch AI", "ai"],
   voice: ["Voice", "main"],
   language: ["Language", "voice"],

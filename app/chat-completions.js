@@ -243,7 +243,7 @@ class ChatCompletions {
   }
   // Services with another request format replace these two.
   payload(messages, dialogue) {
-    const { name, description, parameters } = tool;
+    const { name, description, parameters } = this.tool ?? tool;
     return {
       model: this.model,
       ...(this.constructor.stream ? { stream: true } : {}),

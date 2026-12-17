@@ -234,6 +234,9 @@ Settings opens inside the bar, one page at a time. Changes apply at once, so the
 | --- | --- | --- |
 | Settings | Eight rows, each with its current value | `settings`, `win-settings` |
 | Your AI | The account, the model, speed on ChatGPT plans, live conversation where it exists | `settings-ai`, `settings-ai-google` |
+| Understands what you say | Speech to text: Opensky’s own, a speech server on this computer, or OpenAI with a key. Each says where the sound goes | `settings-hear` |
+| Finds and clicks | Your AI does it alone, or a fast model looks again before each click | `settings-act` |
+| Reads replies aloud | Nobody, this computer’s voice, or a speech server on this computer | `settings-speak` |
 | Switch AI | The same four ways as setup. The old one stays until the new one works | `settings-switch` |
 | Voice | On or off, language, listen when opened. With ChatGPT, whether speech becomes text on this computer. With any other AI, one line says who hears you | `settings-voice`, `settings-voice-chatgpt`, `settings-voice-google` |
 | Language | Automatic, recent ones, search | `settings-language` |

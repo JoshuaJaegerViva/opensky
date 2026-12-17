@@ -492,6 +492,12 @@ function record(seconds) {
 }
 sky.on("ui", async (name, data) => {
   switch (name) {
+    case "speak":
+      speak(data);
+      break;
+    case "hush":
+      hush();
+      break;
     case "prefs":
       applyPrefs(data);
       break;

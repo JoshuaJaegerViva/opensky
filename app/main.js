@@ -55,6 +55,11 @@ const {
   WhisperUnavailable,
 } = require("./local-services");
 const { WhisperServer } = require("./whisper");
+const { hearing } = require("./hearing");
+const { jobFor, jobEntry, plansAhead } = require("./jobs");
+const { System1 } = require("./system1");
+const { TwoSpeed, plan } = require("./two-speed");
+const { spokenText, synthesize } = require("./speaking");
 const { Subscription, Server } = require("./codex");
 const { OpenRouter, OpenRouterText, catalog } = require("./openrouter");
 const { OpenAI, Google } = require("./openai");
@@ -290,6 +295,25 @@ const shared = () => {
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
+// Another job can use a service that isn't “Your AI”, with its saved key.
+const job = (name) => jobFor(name, config, process.platform);
+function jobKey(name) {
+  const { needs } = jobEntry(name, job(name).use);
+  if (!needs) return undefined;
+  const key = readKey(needs, config, safeStorage, providerEnv);
+  if (!key) throw Error("Add a key for this model in Settings first.");
+  return key;
+}
+// Typing works without this key, so only listening asks for it.
+const listener = () => {
+  const { use, model } = job("hear");
+  const { needs } = jobEntry("hear", use);
+  const key = needs && readKey(needs, config, safeStorage, providerEnv);
+  return hearing({ use, model, key });
+};
+// Text only. With another speech service, ChatGPT gets the words, not the sound.
+const textVoice = () => !!config.localVoice || job("hear").use !== "here";
+const plansSteps = () => job("act").use !== "off" && plansAhead(provider());
 const guard = new Guard({
   access: platformAccess(),
   bounds: () => {
@@ -475,6 +499,17 @@ function write(next) {
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
 }
+// “Never ask” was a choice for the AI they had. Say that it ended.
+function asksAgain() {
+  end("notice", {
+    title: tr("Opensky asks again"),
+    text: tr(
+      "You switched AI, so it checks with you before anything that matters.",
+    ),
+    left: { label: tr("Change"), act: "settings", page: "ask" },
+    right: { label: tr("OK"), act: "dismiss" },
+  });
+}
 // The text of a setting's window never decides more than that setting.
 function change(name, value) {
   const next = setOption(config, name, value);
@@ -482,15 +517,33 @@ function change(name, value) {
   if (name === "voice" && !value) next.autoListen = false;
   if (name === "autoListen" && value && config.voice === false)
     throw Error("Turn on Voice first.");
+  // Another model that clicks hasn't earned “Never ask” either.
+  const { use, model } = job("act");
+  const clicks =
+    name === "act" &&
+    value.use !== "off" &&
+    (value.use !== use || value.model !== model);
+  const again = clicks && ["clicks", "never"].includes(reviewMode());
+  if (again) next.reviewMode = "matters";
   write(next);
   if (name === "automaticUpdates") updates.schedule(value);
   if (name === "show") applyPresence();
   // These shape a session, so the next request starts a new one.
   if (
-    ["language", "preferences", "speed", "localVoice", "voice"].includes(name)
+    [
+      "language",
+      "preferences",
+      "speed",
+      "localVoice",
+      "voice",
+      "hear",
+      "act",
+      "speak",
+    ].includes(name)
   )
     stop();
   refreshSettings();
+  if (again) asksAgain();
   return settings();
 }
 function settings() {
@@ -519,6 +572,9 @@ function settings() {
     customBaseUrl: config.customBaseUrl || "",
     // Who turns speech into text: this computer or the AI itself.
     hears: hearsDirectly() ? "ai" : "here",
+    hear: job("hear"),
+    act: job("act"),
+    speak: job("speak"),
     language: languageCode(config.language),
     languages: languageCatalog(),
     preferences: config.preferences || "",
@@ -553,7 +609,7 @@ function hearsDirectly() {
   return (
     isLive(id) ||
     (id === "openrouter" && !!config.routerAudio) ||
-    (id === "chatgpt" && !config.localVoice)
+    (id === "chatgpt" && !textVoice())
   );
 }
 function refreshSettings() {
@@ -711,16 +767,7 @@ handle("connect", async (choice) => {
   chosen = "";
   stop();
   refreshSettings();
-  // “Never ask” was a choice for the AI they had. Say that it ended.
-  if (next.reviewMode !== before)
-    end("notice", {
-      title: tr("Opensky asks again"),
-      text: tr(
-        "You switched AI, so it checks with you before anything that matters.",
-      ),
-      left: { label: tr("Change"), act: "settings", page: "ask" },
-      right: { label: tr("OK"), act: "dismiss" },
-    });
+  if (next.reviewMode !== before) asksAgain();
   return settings();
 });
 handle("forgetKey", () => {
@@ -998,6 +1045,7 @@ function cancel() {
   guard.reset(numbers.active);
   disarm();
   epoch++;
+  hush();
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
@@ -1038,6 +1086,7 @@ function finish(message, kind = "done") {
   busy = false;
   end(kind, message);
   ui("busy", false);
+  if (kind === "reply") readAloud(message);
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
     ui("release");
@@ -1048,6 +1097,43 @@ function finish(message, kind = "done") {
     }, 90000);
   }
 }
+// Reads a reply aloud. Any new request, Stop or Escape ends it. Opensky doesn't
+// listen to its own voice, so the microphone waits until it has finished.
+let speaking;
+function hush() {
+  if (!speaking) return;
+  speaking.abort();
+  clearTimeout(speaking.timer);
+  speaking = null;
+  ui("hush");
+}
+async function readAloud(message) {
+  const choice = job("speak");
+  const text = choice.use !== "off" && spokenText(message);
+  if (!text) return;
+  hush();
+  const turn = (speaking = new AbortController());
+  // If the window never reports the end, listen again anyway.
+  turn.timer = setTimeout(() => speaking === turn && hush(), 60000);
+  try {
+    const audio =
+      choice.use === "local" &&
+      (await synthesize(text, choice, fetch, turn.signal));
+    if (speaking !== turn) return;
+    const language = languageCode(config.language);
+    ui(
+      "speak",
+      audio ? { audio } : { text, lang: language === "auto" ? "" : language },
+    );
+  } catch (error) {
+    if (speaking !== turn) return;
+    hush();
+    end("note", tr(error.message));
+  }
+}
+ipcMain.on("spoken", (event) => {
+  if (event.sender === bar?.webContents) hush();
+});
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
   compositor ? driver.cursor() : screen.getCursorScreenPoint();
@@ -1207,16 +1293,18 @@ async function act(steps, localOnly = false) {
   validate(steps);
   if (!steps.every((s) => ["label", "line", "box", "wait"].includes(s.action)))
     acted = true;
-  return runBatch(steps, localOnly);
+  return runBatch(steps, localOnly, undefined, localOnly ? null : finder);
 }
+// Set while the current connection plans ahead and System 1 clicks.
+let finder = null;
 // A workflow resolves names as the desktop changes. Keep ownership of the
 // desktop and the expected pointer for the entire sequence, including waits.
-async function runBatch(steps, localOnly, resolveStep) {
+async function runBatch(steps, localOnly, resolveStep, planned) {
   if (executing === epoch || reviewing())
     throw Error("Paused · Another action is pending.");
   const token = (executing = epoch);
   try {
-    return await execute(steps, localOnly, resolveStep);
+    return await execute(steps, localOnly, resolveStep, planned);
   } finally {
     if (executing === token) executing = undefined;
   }
@@ -1231,7 +1319,7 @@ async function keyboardTarget(signal) {
   if (!target) throw Error(tr("Paused · The target changed. Ask again."));
   return target;
 }
-async function execute(steps, localOnly, resolveStep) {
+async function execute(steps, localOnly, resolveStep, planned) {
   disarm();
   if (!localOnly) shortcuts.reset();
   const token = epoch;
@@ -1260,6 +1348,16 @@ async function execute(steps, localOnly, resolveStep) {
       s = await resolveStep(step, check);
       await check();
       if (!s) continue;
+      validate([s]);
+    }
+    if (planned) {
+      status(doing(step));
+      s = await planned.resolve(step, check, index === 0);
+      await check();
+      if (s.handBack) {
+        result = [result, s.handBack].filter(Boolean).join(" ");
+        break;
+      }
       validate([s]);
     }
     const a = s.action;
@@ -1503,6 +1601,14 @@ function connect() {
     deepseek: DeepSeek,
     custom: CustomGateway,
   }[mode];
+  const hear = hearsDirectly() ? undefined : listener();
+  finder = plansSteps()
+    ? new TwoSpeed({
+        finder: new System1({ ...job("act"), key: jobKey("act") }),
+        guard,
+        look: () => media("frame"),
+      })
+    : null;
   let settled;
   function prepare() {
     if (!reviewing() && visibility.park()) {
@@ -1513,6 +1619,8 @@ function connect() {
   return (live = new Client(key, {
     prepare,
     tr: trace,
+    hear,
+    ...(finder ? { tool: plan } : {}),
     provider: mode,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
@@ -1523,7 +1631,7 @@ function connect() {
       refreshSettings();
     },
     audioEnabled: !!config.routerAudio,
-    localVoice: mode === "chatgpt" && !!config.localVoice,
+    localVoice: mode === "chatgpt" && textVoice(),
     language: languageCode(config.language),
     preferences: [languageInstructions(config.language), config.preferences]
       .filter(Boolean)
@@ -1621,7 +1729,7 @@ ipcMain.on("hide", () => {
 });
 ipcMain.on("audio", (_, bytes) => {
   if (setup?.trial) return setup.audio(bytes);
-  if (!voice) return;
+  if (!voice || (speaking && !reviewing())) return;
   // While a question is open, nothing said reaches the AI.
   if (reviewing()) answer?.audio(bytes);
   else live?.audio(bytes);
@@ -1655,7 +1763,11 @@ async function startListening(requested, automatic) {
     setup.open("ai");
     return;
   }
-  if (!hearsDirectly() && !whisperLanguage(config.language))
+  if (
+    !hearsDirectly() &&
+    job("hear").use === "here" &&
+    !whisperLanguage(config.language)
+  )
     throw Error(
       "Opensky can’t turn this language into text on this computer yet. Type instead, or choose another language.",
     );

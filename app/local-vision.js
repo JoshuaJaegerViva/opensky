@@ -1,19 +1,18 @@
 const { conversation } = require("./conversation");
-const { LocalCommands, validate, tool } = require("./commands");
+const { LocalCommands, validate, tool: standard } = require("./commands");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
 
 const { Speech, noTranscript } = require("./speech");
 const {
   endpoint,
-  ready,
   studioModel,
   verifyOllama,
-  transcribe,
   timeoutError,
 } = require("./local-services");
+const { useHearing, hearingReady } = require("./hearing");
 const modelTimeout = 120000;
-const format = {
+const formatFor = (tool) => ({
   type: "object",
   properties: {
     answer: {
@@ -24,12 +23,12 @@ const format = {
   },
   required: ["answer", "steps"],
   additionalProperties: false,
-};
+});
 
 // Opensky's own server can hold a small model to exactly this: an answer, or
 // steps in which every action has what it needs.
 const at = (max) => ({ type: "integer", minimum: 0, maximum: max });
-const { effect, text } = tool.parameters.properties.steps.items.properties;
+const { effect, text } = standard.parameters.properties.steps.items.properties;
 const step = (actions, needs) => ({
   type: "object",
   properties: { action: { enum: actions }, ...needs, effect },
@@ -119,6 +118,7 @@ class LocalVision {
     Object.assign(this, callbacks);
     this.shortcuts ??= new LocalCommands();
     this.request = request;
+    this.format = formatFor(this.tool ?? standard);
     this.history = [];
     // Opensky's own model speaks the same protocol as Studio.
     this.here = this.provider === "here";
@@ -133,14 +133,10 @@ class LocalVision {
       this.prepare,
       this.rate,
     );
-    this.speech.useLocalTranscription(
-      (audio, signal) =>
-        transcribe(audio, this.request, signal, this.language, this.tr),
-      this.partial && ((text) => this.partial(text)),
-    );
+    useHearing(this);
   }
   voiceReady() {
-    return ready("whisper", this.request);
+    return hearingReady(this);
   }
   audio(bytes) {
     if (this.closed) return;
@@ -173,7 +169,7 @@ class LocalVision {
         }
       : {
           ...common,
-          ...(point || textOnly ? {} : { format }),
+          ...(point || textOnly ? {} : { format: this.format }),
           // Thinking models (qwen3.5) would spend the token budget reasoning
           // and return no answer. Models without thinking accept false.
           think: false,
@@ -285,8 +281,9 @@ class LocalVision {
                     ? taskRules
                     : ' Reply with JSON only, {"answer":"short final answer","steps":[]} or {"answer":"","steps":[{"action":"scroll","dy":600}]}. ' +
                       (studio
-                        ? "Follow this schema: " + JSON.stringify(format)
-                        : "")) +
+                        ? "Follow this schema: " + JSON.stringify(this.format)
+                        : "") +
+                      (this.tool ? " " + this.tool.description : "")) +
                   " Preferences: " +
                   this.preferences,
               },
