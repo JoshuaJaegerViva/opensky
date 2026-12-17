@@ -14,9 +14,10 @@ OpenAI and OpenRouter appear once their key is saved under **Switch AI**. You ca
 ## How the two speeds work together
 
 1. Your AI looks at the screen once and plans several steps. Each click names its button, such as “Drafts”.
-2. Before each click, System 1 looks at a fresh screenshot and the list of controls, then picks the one that was named.
-3. If the button isn’t there yet, it looks again for up to four seconds.
-4. If it still can’t tell, the remaining steps are dropped and your AI gets a new look. It never guesses.
+2. Before each click, Opensky reads the list of controls. If exactly one has that name, it’s clicked at once, with no model and no screenshot.
+3. Otherwise System 1 looks at a fresh screenshot and the list, and picks the one that was meant. Two controls with the same name always go to System 1.
+4. If the button isn’t there yet, Opensky keeps reading the controls for up to four seconds. System 1 only looks again when the controls or the picture have changed.
+5. If it still can’t tell, the remaining steps are dropped and your AI gets a new look. It never guesses.
 
 Approvals, Stop, takeover detection and the check that the target hasn’t moved work as before. Choosing a new clicking model ends “Never” and “Every click” under **Ask before**, as switching AI does.
 

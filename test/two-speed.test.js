@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { TwoSpeed, plan } = require("../app/two-speed");
+const { TwoSpeed, plan, sameName } = require("../app/two-speed");
+const { cost } = require("../app/controls/cost");
 const { System1, describe } = require("../app/system1");
 const { hearing, useHearing } = require("../app/hearing");
 const { spokenText, synthesize } = require("../app/speaking");
@@ -22,15 +23,16 @@ const ok = (data) => ({ ok: true, status: 200, json: async () => data });
 const frame = "data:image/jpeg;base64,YWJj";
 const { signal } = new AbortController();
 
-// A screen that changes each time somebody looks at it.
-function rig(screens, pick, { matches = () => true } = {}) {
+// A screen that changes each time somebody reads its controls.
+function rig(screens, pick, { matches = () => true, names } = {}) {
   const controller = new AbortController();
-  const log = { looks: 0, picks: [], selected: [], checks: 0 };
+  const log = { maps: 0, looks: 0, picks: [], selected: [], checks: 0 };
   let time = 0;
+  const now = () =>
+    screens[Math.min(log.maps, screens.length) - 1].map((n) => item(n));
   const guard = {
     signal: controller.signal,
-    map: async () =>
-      screens[Math.min(log.looks, screens.length) - 1].map((n) => item(n)),
+    map: async () => (log.maps++, now()),
     access: { run: async (_, target) => matches(target) },
     select: async (i) => void log.selected.push(i.name),
   };
@@ -42,25 +44,67 @@ function rig(screens, pick, { matches = () => true } = {}) {
         return pick(request);
       },
     },
-    look: async () => frame + ++log.looks,
+    // The picture changes with the screen, unless the test says it doesn't.
+    look: async () => (log.looks++, frame + (names ?? log.maps)),
     now: () => time,
     delay: async (ms) => void (time += Math.max(ms, 500)),
   });
   return { two, log, controller, check: async () => void log.checks++ };
 }
-const named = ({ step, items }) => items.find((i) => i.name === step) || null;
+// A model that understands “the Drafts folder”.
+const fuzzy = ({ step, items }) =>
+  items.find((i) => step.includes(i.name)) || null;
+
+test("a control with exactly the planned name is clicked without any model", async () => {
+  const { two, log, check } = rig([["Back", "Drafts"]], fuzzy);
+  for (const target of ["Drafts", "  drafts ", "“Drafts” button", "DRAFTS"])
+    assert.deepEqual(
+      await two.resolve({ action: "click", target, effect: "none" }, check),
+      { action: "click", effect: "none", x: 100, y: 200 },
+      target,
+    );
+  assert.equal(log.picks.length, 0);
+  assert.equal(log.looks, 0, "No screenshot was needed");
+  assert.deepEqual(log.selected, ["Drafts", "Drafts", "Drafts", "Drafts"]);
+  assert.equal(sameName("Drafts", [item("Draft")]), null);
+  assert.equal(sameName("Send", [item("Send"), item("Send")]), null);
+});
 
 test("System 1 waits for the control a planned click names, then binds the click to it", async () => {
-  const { two, log, check } = rig([[], ["Back"], ["Back", "Drafts"]], named);
-  const step = { action: "click", target: "Drafts", effect: "none" };
+  const { two, log, check } = rig([[], ["Back"], ["Back", "Drafts"]], fuzzy);
+  const step = { action: "click", target: "the Drafts folder", effect: "none" };
   assert.deepEqual(await two.resolve(step, check, false), {
     action: "click",
     effect: "none",
     x: 100,
     y: 200,
   });
-  assert.equal(log.looks, 3);
+  assert.equal(log.picks.length, 3);
   assert.deepEqual(log.selected, ["Drafts"]);
+  // A name that appears while it waits needs no model at all.
+  const quick = rig([[], ["Back"], ["Back", "Drafts"]], fuzzy);
+  await quick.two.resolve({ action: "click", target: "Drafts" }, quick.check);
+  assert.equal(quick.log.picks.length, 2);
+  assert.deepEqual(quick.log.selected, ["Drafts"]);
+});
+
+test("the model only looks again when the controls or the picture changed", async () => {
+  const { two, log, check } = rig([["Back"]], () => null, { names: "same" });
+  const result = await two.resolve(
+    { action: "click", target: "the Send button" },
+    check,
+    false,
+  );
+  assert.ok(result.handBack);
+  assert.ok(log.maps > 3, "It kept reading the controls");
+  assert.equal(log.picks.length, 1, "One model call for one unchanged screen");
+});
+
+test("two controls with the same name go to the model, with their positions", async () => {
+  const { two, log, check } = rig([["Open", "Open"]], ({ items }) => items[1]);
+  await two.resolve({ action: "click", target: "Open" }, check);
+  assert.equal(log.picks.length, 1);
+  assert.equal(log.selected.length, 1);
 });
 
 test("a click nobody can find goes back to System 2 and is never guessed", async () => {
@@ -87,16 +131,17 @@ test("System 2's own position is only used for the first click", async () => {
 
 test("a control that moved away is looked for again instead of clicked", async () => {
   let there = false;
-  const { two, log, check } = rig([["Drafts"]], named, {
+  const { two, log, check } = rig([["Drafts"]], fuzzy, {
     matches: () => there || ((there = true), false),
   });
   const step = { action: "click", target: "Drafts", x: 1, y: 1 };
   assert.equal((await two.resolve(step, check, true)).x, 100);
-  assert.equal(log.looks, 2);
+  assert.equal(log.maps, 2);
+  assert.deepEqual(log.selected, ["Drafts"]);
 });
 
 test("taking over or stopping while System 1 thinks prevents the click", async () => {
-  const taken = rig([["Drafts"]], named);
+  const taken = rig([["Drafts"]], fuzzy);
   let checks = 0;
   await assert.rejects(
     taken.two.resolve({ action: "click", target: "Drafts" }, async () => {
@@ -107,11 +152,11 @@ test("taking over or stopping while System 1 thinks prevents the click", async (
   assert.deepEqual(taken.log.selected, []);
   const stopped = rig([["Drafts"]], (request) => {
     stopped.controller.abort();
-    return named(request);
+    return fuzzy(request);
   });
   await assert.rejects(
     stopped.two.resolve(
-      { action: "click", target: "Drafts" },
+      { action: "click", target: "the Drafts folder" },
       stopped.check,
       true,
     ),
@@ -120,17 +165,34 @@ test("taking over or stopping while System 1 thinks prevents the click", async (
 });
 
 test("other steps and clicks without a name stay as they are", async () => {
-  const { two, log, check } = rig([["Drafts"]], named);
+  const { two, log, check } = rig([["Drafts"]], fuzzy);
   for (const step of [
     { action: "type", text: "Hi" },
     { action: "click", x: 1, y: 2 },
   ])
     assert.equal(await two.resolve(step, check, true), step);
-  assert.equal(log.looks, 0);
+  assert.equal(log.maps + log.looks, 0);
   await assert.rejects(
     two.resolve({ action: "click", target: " " }, check, true),
     /Invalid target/,
   );
+});
+
+test("a control found by name still asks when its name sends, deletes or pays", async () => {
+  const { two, check } = rig([["Send", "Delete", "Pay now", "Drafts"]], fuzzy);
+  for (const [target, kind] of [
+    ["Send", "send"],
+    ["Delete", "delete"],
+    ["Pay now", "pay"],
+    ["Drafts", null],
+  ]) {
+    const step = await two.resolve(
+      { action: "click", target, effect: "none" },
+      check,
+    );
+    // The guard reads the control under the click, not the plan's word for it.
+    assert.equal(cost(step, { item: item(target) }), kind, target);
+  }
 });
 
 test("only a connection that plans ahead gets the longer tool", async () => {

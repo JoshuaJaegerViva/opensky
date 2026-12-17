@@ -114,10 +114,8 @@ module.exports = async function testTwoSpeed({
     await check('$("sheet").textContent.includes("drafts are open")');
     assert.deepEqual(pressed, ["Mailboxes", "Drafts"]);
     assert.equal(planned.length, 2, "One plan covers both clicks");
-    assert.deepEqual(
-      asked.map((a) => a.step),
-      ["Mailboxes", "Drafts"],
-    );
+    // Both names were on screen, so no model had to look.
+    assert.deepEqual(asked, []);
     assert.deepEqual(
       spoken.map((s) => s.text),
       ["Your drafts are open now?"],
@@ -134,6 +132,7 @@ module.exports = async function testTwoSpeed({
       JSON.stringify(planned.at(-1).messages),
       /Couldn’t find .*Unsubscribe.*were not run/,
     );
+    assert.equal(asked.length, 1, "Sage looked once at the unchanged screen");
     console.log("A missing control went back to System 2 without a click");
   } finally {
     globalThis.fetch = original.fetch;

@@ -7,16 +7,44 @@ const { tool } = require("./commands");
 // The same tool with one more field, so every connection can use it.
 const plan = structuredClone(tool);
 plan.description +=
-  " For every click also set target: say in a few words which control to click, using its visible name. A fast model finds it on the current screen right before the click, so you can plan several clicks ahead, including on screens you haven't seen yet. Only give x and y for the first click, and only if you can see it now.";
+  " For every click also set target to the exact visible name of the control, such as “Drafts”. Add a few words only when two controls share that name. A fast model finds it on the current screen right before the click, so you can plan several clicks ahead, including on screens you haven't seen yet. Only give x and y for the first click, and only if you can see it now.";
 plan.parameters.properties.steps.items.properties.target = {
   type: "string",
   maxLength: 160,
   description:
-    "For clicks: the control to click, for example “Drafts folder in the sidebar”.",
+    "For clicks: the visible name of the control, for example “Drafts”.",
 };
 
 const handBack = (target) =>
   `Couldn’t find ${JSON.stringify(target)} on the current screen. It and the steps after it were not run. Look at the next image and plan again from there.`;
+
+// Compare names the way a person reads them.
+const plain = (text) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[“”"'‘’«»]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+// “Send button” and “Send” mean the same control.
+const kinds =
+  / (?:button|link|tab|checkbox|check box|radio button|menu item|switch|toggle)$/;
+// The one control that carries exactly the name System 2 gave. Two controls
+// with that name, or none, need a model to tell them apart.
+function sameName(target, items) {
+  const wanted = plain(target);
+  const bare = wanted.replace(kinds, "");
+  const found = items.filter(
+    (item) =>
+      typeof item.name === "string" &&
+      [wanted, bare].includes(plain(item.name)),
+  );
+  return found.length === 1 ? found[0] : null;
+}
+// What the controls on the screen are now. A model only needs to look again
+// when this or the picture changes.
+const layout = (items) =>
+  JSON.stringify(items.map(({ role, name, x, y }) => [role, name, x, y]));
 
 class TwoSpeed {
   constructor({
@@ -24,7 +52,7 @@ class TwoSpeed {
     guard,
     look,
     patience = 4000,
-    pause = 60,
+    pause = 40,
     now = () => performance.now(),
     delay = wait,
   }) {
@@ -42,37 +70,45 @@ class TwoSpeed {
     const { signal } = guard;
     const seen = first && rest.x != null && rest.y != null;
     const until = this.now() + this.patience;
-    let last;
+    let judged;
     do {
       await check();
-      const frame = await this.look();
+      // Reading the controls takes milliseconds and needs no model.
+      const items = await guard.map();
       signal.throwIfAborted();
-      if (!frame) throw Error("No current screen. Paused.");
-      // Don't ask again about a picture it has already judged.
-      if (frame !== last) {
-        last = frame;
-        const items = (await guard.map()).slice(0, 64);
+      let item = sameName(target, items);
+      if (!item) {
+        const frame = await this.look();
         signal.throwIfAborted();
-        const item = await this.finder.pick({
-          step: target,
-          frame,
-          items,
-          signal,
-        });
-        await check();
-        if (item && (await guard.access.run("matches", item.target))) {
-          signal.throwIfAborted();
-          await guard.select(item);
-          return { ...rest, x: item.x, y: item.y };
+        if (!frame) throw Error("No current screen. Paused.");
+        // Don't ask again about a screen it has already judged.
+        const now = layout(items) + frame;
+        if (now !== judged) {
+          judged = now;
+          item = await this.finder.pick({
+            step: target,
+            frame,
+            items: items.slice(0, 64),
+            signal,
+          });
+          // System 2 can see this screen and things with no name, such as a
+          // text field or a canvas. Its own position is only good for that.
+          if (!item && seen) {
+            await check();
+            return rest;
+          }
         }
-        signal.throwIfAborted();
-        // System 2 can see this screen and things with no name, such as a
-        // text field or a canvas. Its own position is only good for that.
-        if (!item && seen) return rest;
       }
+      await check();
+      if (item && (await guard.access.run("matches", item.target))) {
+        signal.throwIfAborted();
+        await guard.select(item);
+        return { ...rest, x: item.x, y: item.y };
+      }
+      signal.throwIfAborted();
       await this.delay(this.pause, undefined, { signal });
     } while (this.now() < until);
     return { handBack: handBack(target) };
   }
 }
-module.exports = { TwoSpeed, plan };
+module.exports = { TwoSpeed, plan, sameName };
