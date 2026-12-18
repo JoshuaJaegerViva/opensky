@@ -7,7 +7,12 @@ function hush() {
   speechSynthesis.cancel();
   last?.close?.();
 }
-async function speak({ text, lang, audio }) {
+async function speak({ text, lang, audio, first = true, last = true }) {
+  // Later parts of the same reply join the queue of the one that is playing.
+  if (!first) {
+    if (playing?.queue) playing.queue(audio, last);
+    return;
+  }
   hush();
   const turn = (playing = {});
   const ended = () => {
@@ -19,18 +24,50 @@ async function speak({ text, lang, audio }) {
     if (audio) {
       const player = new AudioContext();
       turn.close = () => player.close().catch(() => {});
-      const source = player.createBufferSource();
-      source.buffer = await player.decodeAudioData(
-        new Uint8Array(audio).buffer,
-      );
-      if (playing !== turn) return;
-      source.connect(player.destination);
-      source.onended = ended;
-      source.start();
+      let at = 0,
+        waiting = 0,
+        done = false;
+      // Each part starts right where the one before it ends.
+      let order = Promise.resolve();
+      turn.queue = (sound, final) =>
+        (order = order.then(() => play(sound, final)));
+      const play = async (sound, final) => {
+        done ||= final;
+        // The end of the reply can arrive after its last sound has played.
+        if (!sound) {
+          if (!waiting && player.currentTime >= at - 0.05) ended();
+          return;
+        }
+        waiting++;
+        try {
+          const buffer = await player.decodeAudioData(
+            new Uint8Array(sound).buffer,
+          );
+          if (playing !== turn) return;
+          const source = player.createBufferSource();
+          source.buffer = buffer;
+          source.connect(player.destination);
+          at = Math.max(at, player.currentTime + 0.02);
+          source.start(at);
+          at += buffer.duration;
+          source.onended = () => {
+            if (--waiting === 0 && done && player.currentTime >= at - 0.05)
+              ended();
+          };
+        } catch {
+          ended();
+        }
+      };
+      await turn.queue(audio, last);
       return;
     }
     // Some voices are made on a server. Use only those on this computer.
-    const voices = speechSynthesis.getVoices().filter((v) => v.localService);
+    // The better voices someone downloaded in System Settings come first.
+    const better = (v) => /premium|enhanced|erweitert|neural/i.test(v.name);
+    const voices = speechSynthesis
+      .getVoices()
+      .filter((v) => v.localService)
+      .sort((a, b) => better(b) - better(a));
     const voice =
       voices.find((v) => lang && v.lang.startsWith(lang)) ||
       voices.find((v) => v.default) ||

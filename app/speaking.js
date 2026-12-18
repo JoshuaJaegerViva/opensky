@@ -20,24 +20,74 @@ function spokenText(text) {
   );
   return end > limit / 3 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "");
 }
-async function synthesize(text, { model }, request, signal) {
+// Qwen3-TTS needs a voice and reads better when it knows the language. Other
+// models get nothing extra, so any server model still works.
+const languages = { de: "german", en: "english" };
+function extras(model, language) {
+  if (!/qwen3-tts/i.test(model)) return {};
+  return {
+    ...(/customvoice/i.test(model) ? { voice: "serena" } : {}),
+    lang_code: languages[language] || "auto",
+  };
+}
+// A streamed reply is a row of complete WAV files. Each one says how long it
+// is, so a piece can play as soon as it has arrived.
+function* pieces(buffer) {
+  let at = 0;
+  while (buffer.length - at >= 12) {
+    if (buffer.toString("latin1", at, at + 4) !== "RIFF")
+      throw Error("The speech service sent something that isn’t sound.");
+    const size = buffer.readUInt32LE(at + 4) + 8;
+    if (size < 44 || size > maxBytes)
+      throw Error("The speech service sent something that isn’t sound.");
+    if (buffer.length - at < size) break;
+    yield buffer.subarray(at, at + size);
+    at += size;
+  }
+  return at;
+}
+// Reads a reply aloud piece by piece. The first piece arrives after about a
+// third of a second with Qwen3-TTS on an M-series Mac.
+async function synthesize(text, { model }, request, signal, language, play) {
   const response = await request(endpoint("speech") + "/v1/audio/speech", {
     method: "POST",
     redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, input: text, response_format: "wav" }),
+    body: JSON.stringify({
+      model,
+      input: text,
+      response_format: "wav",
+      stream: true,
+      streaming_interval: 0.5,
+      ...extras(model, language),
+    }),
   }).catch(() => {
     signal.throwIfAborted();
     throw Error("Your speech server isn’t answering. The reply is on screen.");
   });
-  if (!response.ok)
+  if (!response.ok || !response.body)
     throw Error(
       "Your speech server refused this model. Check its name in Settings.",
     );
-  const audio = Buffer.from(await response.arrayBuffer());
-  if (!audio.length || audio.length > maxBytes)
-    throw Error("The speech service sent no sound.");
-  return audio;
+  let held = Buffer.alloc(0),
+    total = 0,
+    sent = 0;
+  for await (const chunk of response.body) {
+    signal.throwIfAborted();
+    total += chunk.length;
+    if (total > maxBytes)
+      throw Error("The speech service sent too much sound.");
+    held = Buffer.concat([held, chunk]);
+    const walk = pieces(held);
+    let step;
+    while (!(step = walk.next()).done) {
+      play(Buffer.from(step.value));
+      sent++;
+    }
+    held = held.subarray(step.value);
+  }
+  if (!sent) throw Error("The speech service sent no sound.");
+  if (held.length) throw Error("The speech service stopped in the middle.");
 }
-module.exports = { spokenText, synthesize };
+module.exports = { spokenText, synthesize, extras };

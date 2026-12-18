@@ -10,7 +10,7 @@ const jobs = {
       use: "local",
       title: "Your speech server",
       detail: "Runs on this computer. You choose the model.",
-      model: "mlx-community/whisper-large-v3-turbo-asr-fp16",
+      model: "mlx-community/parakeet-tdt-0.6b-v3",
     },
     {
       use: "openai",
@@ -69,7 +69,7 @@ const jobs = {
       use: "local",
       title: "Your speech server",
       detail: "Runs on this computer. You choose the model.",
-      model: "mlx-community/Kokoro-82M-bf16",
+      model: "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit",
     },
   ],
 };

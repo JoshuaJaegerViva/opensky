@@ -1116,15 +1116,17 @@ async function readAloud(message) {
   // If the window never reports the end, listen again anyway.
   turn.timer = setTimeout(() => speaking === turn && hush(), 60000);
   try {
-    const audio =
-      choice.use === "local" &&
-      (await synthesize(text, choice, fetch, turn.signal));
-    if (speaking !== turn) return;
     const language = languageCode(config.language);
-    ui(
-      "speak",
-      audio ? { audio } : { text, lang: language === "auto" ? "" : language },
-    );
+    if (choice.use !== "local")
+      return ui("speak", { text, lang: language === "auto" ? "" : language });
+    // Each piece plays as soon as it arrives.
+    let first = true;
+    await synthesize(text, choice, fetch, turn.signal, language, (audio) => {
+      if (speaking !== turn) return;
+      ui("speak", { audio, first, last: false });
+      first = false;
+    });
+    if (speaking === turn) ui("speak", { first: false, last: true });
   } catch (error) {
     if (speaking !== turn) return;
     hush();

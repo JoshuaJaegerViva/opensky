@@ -43,12 +43,34 @@ It listens only on `127.0.0.1:8179`, saves nothing and doesn’t log requests. T
 
 On 81 steps across 12 made-up screens, Sage picked the right control in 58 of 69 steps, returned 10 to your AI and was wrong once. It correctly found nothing in the other 12. Half of the answers took 365 ms or less on a MacBook Air. Real apps will differ.
 
-## Start a speech server
+## Start the local speech server
 
-Any server with OpenAI-style `/v1/audio/transcriptions` and `/v1/audio/speech` on `127.0.0.1:8000` works. One choice is [mlx-audio](https://github.com/Blaizzy/mlx-audio):
+For hearing and speaking on this Mac in English and German, Opensky has its own speech server. It needs a Mac with an Apple chip, [uv](https://docs.astral.sh/uv/) and 5 GB of free storage for the first run, which downloads about 2 GB.
 
 ```bash
-mlx_audio.server --host 127.0.0.1 --port 8000
+speech/start.sh
 ```
+
+Then choose **Your speech server** under **Understands what you say** and **Reads replies aloud**. It listens only on `127.0.0.1:8000`, refuses web pages, keeps no recording and writes no log. Both models are pinned to the versions tested here.
+
+| Job                      | Model                                                                                                     | On a MacBook Air                                                                                            |
+| ------------------------ | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Understands what you say | [Parakeet TDT v3](https://huggingface.co/mlx-community/parakeet-tdt-0.6b-v3), 25 European languages       | 59 to 146 ms per spoken command, against 830 to 1,530 ms for Whisper large-v3 turbo, with the same accuracy |
+| Reads replies aloud      | [Qwen3-TTS 0.6B](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit), voice Serena | First sound after about 300 ms in German or English. An 8-second reply is ready in 4.5 seconds              |
+
+Replies play piece by piece as they are made. We measured with six spoken commands and two replies made with the Mac’s own voices. Real rooms and microphones will differ.
+
+Any other server with OpenAI-style `/v1/audio/transcriptions` and `/v1/audio/speech` on `127.0.0.1:8000` also works. Type its model names in Settings.
+
+## Everything on this Mac
+
+| Job                      | Choice                                                                    | Runs where          |
+| ------------------------ | ------------------------------------------------------------------------- | ------------------- |
+| Planning                 | **Your AI → Switch AI → Your own server** with Ollama, or Ollama directly | This Mac            |
+| Finds and clicks         | Sage, started with `system1/start.sh`                                     | This Mac, port 8179 |
+| Understands what you say | Your speech server                                                        | This Mac, port 8000 |
+| Reads replies aloud      | Your speech server, or this computer’s voice                              | This Mac            |
+
+With these choices nothing you say or see leaves the computer.
 
 Set `OPENSKY_SPEECH_PORT` or `OPENSKY_SYSTEM1_PORT` before starting Opensky to use another port.

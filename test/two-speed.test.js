@@ -4,7 +4,7 @@ const { TwoSpeed, plan, sameName } = require("../app/two-speed");
 const { cost } = require("../app/controls/cost");
 const { System1, describe } = require("../app/system1");
 const { hearing, useHearing } = require("../app/hearing");
-const { spokenText, synthesize } = require("../app/speaking");
+const { spokenText, synthesize, extras } = require("../app/speaking");
 const { jobFor, validJob, plansAhead } = require("../app/jobs");
 const { setOption } = require("../app/options");
 const { tool } = require("../app/commands");
@@ -418,21 +418,100 @@ test("replies are read without formatting or addresses, and stay short", async (
   );
   const long = spokenText("One sentence here. ".repeat(80));
   assert.ok(long.length <= 600 && long.endsWith("."));
-  const sent = [];
-  const audio = await synthesize(
-    "Hi",
-    { model: "m" },
+});
+
+// A tiny but valid WAV file of `n` silent samples.
+function wav(n) {
+  const out = Buffer.alloc(44 + 2 * n);
+  out.write("RIFF", 0, "latin1");
+  out.writeUInt32LE(36 + 2 * n, 4);
+  out.write("WAVEfmt ", 8, "latin1");
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(24000, 24);
+  out.writeUInt32LE(48000, 28);
+  out.writeUInt16LE(2, 32);
+  out.writeUInt16LE(16, 34);
+  out.write("data", 36, "latin1");
+  out.writeUInt32LE(2 * n, 40);
+  return out;
+}
+const streamed = (bytes, sizes) => ({
+  ok: true,
+  body: (async function* () {
+    let at = 0;
+    for (const size of sizes) yield bytes.subarray(at, (at += size));
+    if (at < bytes.length) yield bytes.subarray(at);
+  })(),
+});
+
+test("a reply is read aloud piece by piece as the speech server makes it", async () => {
+  const one = wav(10),
+    two = wav(30);
+  const sent = [],
+    played = [];
+  const model = "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit";
+  await synthesize(
+    "Hallo",
+    { model },
     async (url, init) => {
-      sent.push([url, JSON.parse(init.body)]);
-      return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) };
+      sent.push([url, JSON.parse(init.body), init.redirect]);
+      // Pieces arrive split in awkward places.
+      return streamed(Buffer.concat([one, two]), [7, 50, 3]);
     },
     signal,
+    "de",
+    (audio) => played.push(audio),
   );
-  assert.equal(audio.length, 4);
+  assert.deepEqual(played, [one, two]);
   assert.deepEqual(sent, [
     [
       "http://127.0.0.1:8000/v1/audio/speech",
-      { model: "m", input: "Hi", response_format: "wav" },
+      {
+        model,
+        input: "Hallo",
+        response_format: "wav",
+        stream: true,
+        streaming_interval: 0.5,
+        voice: "serena",
+        lang_code: "german",
+      },
+      "error",
     ],
   ]);
+  // Other models get only what every speech server understands.
+  assert.deepEqual(extras("mlx-community/Kokoro-82M-bf16", "de"), {});
+  assert.deepEqual(extras("Qwen3-TTS-12Hz-0.6B-Base-8bit", "fr"), {
+    lang_code: "auto",
+  });
+  const read = (bytes, sizes) =>
+    synthesize(
+      "x",
+      { model },
+      async () => streamed(bytes, sizes),
+      signal,
+      "en",
+      () => {},
+    );
+  await assert.rejects(
+    read(Buffer.from("not sound at all, really"), []),
+    /isn’t sound/,
+  );
+  await assert.rejects(read(one.subarray(0, 30), []), /no sound/);
+  await assert.rejects(
+    read(Buffer.concat([one, two.subarray(0, 20)]), []),
+    /in the middle/,
+  );
+  await assert.rejects(
+    synthesize(
+      "x",
+      { model },
+      async () => ({ ok: false }),
+      signal,
+      "en",
+      () => {},
+    ),
+    /refused this model/,
+  );
 });
